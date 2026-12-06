@@ -1,6 +1,7 @@
 package processing
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"runtime"
@@ -71,8 +72,11 @@ func newGate() *gate {
 
 func (g *gate) open() { g.once.Do(func() { close(g.release) }) }
 
-func (g *gate) eval(p domain.Player) (domain.Report, error) {
+// eval honours its context (the Evaluator contract): it returns ctx.Err() when
+// the task is cancelled or times out while it waits for the gate to open.
+func (g *gate) eval(ctx context.Context, p domain.Player) (domain.Report, error) {
 	n := g.inFlight.Add(1)
+	defer g.inFlight.Add(-1)
 	for {
 		m := g.maxInFlight.Load()
 		if n <= m || g.maxInFlight.CompareAndSwap(m, n) {
@@ -80,8 +84,11 @@ func (g *gate) eval(p domain.Player) (domain.Report, error) {
 		}
 	}
 	g.started <- p.ID
-	<-g.release
-	g.inFlight.Add(-1)
+	select {
+	case <-g.release:
+	case <-ctx.Done():
+		return domain.Report{}, ctx.Err()
+	}
 	return domain.Evaluate(p)
 }
 
@@ -329,7 +336,7 @@ func TestFailedEvaluation(t *testing.T) {
 	}
 	boom, _ := svc.Register("Boom", "Land", domain.GK, "Home FC")
 
-	eval := func(p domain.Player) (domain.Report, error) {
+	eval := func(_ context.Context, p domain.Player) (domain.Report, error) {
 		if p.Name == "Boom" {
 			panic("kaboom")
 		}

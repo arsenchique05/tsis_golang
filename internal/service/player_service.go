@@ -53,6 +53,20 @@ func (s *PlayerService) Get(id int) (domain.Player, error) {
 	return p, nil
 }
 
+// Delete removes a player. The HTTP layer uses it to undo a Register whose
+// submission was rejected (full queue, shutdown), so that "POST /players"
+// either creates AND queues a player or leaves nothing behind.
+// It takes the same mutex as the state changes, so it cannot interleave with one.
+func (s *PlayerService) Delete(id int) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if err := s.repo.Delete(id); err != nil {
+		return fmt.Errorf("delete player %d: %w", id, err)
+	}
+	return nil
+}
+
 func (s *PlayerService) Injure(id int) (domain.Player, error) {
 	return s.apply(id, "injure", (*domain.Player).Injure)
 }

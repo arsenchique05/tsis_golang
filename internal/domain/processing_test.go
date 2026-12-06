@@ -158,6 +158,23 @@ func TestEvaluate(t *testing.T) {
 	})
 }
 
+func TestParsePosition(t *testing.T) {
+	valid := map[string]Position{
+		"GK": GK, "gk": GK, "DEF": DEF, "Mid": MID, " fwd ": FWD,
+	}
+	for in, want := range valid {
+		got, err := ParsePosition(in)
+		if err != nil || got != want {
+			t.Errorf("ParsePosition(%q) = %v, %v; want %v", in, got, err, want)
+		}
+	}
+	for _, in := range []string{"", "striker", "GKK", "1"} {
+		if _, err := ParsePosition(in); !errors.Is(err, ErrInvalidPlayer) {
+			t.Errorf("ParsePosition(%q) err = %v, want ErrInvalidPlayer", in, err)
+		}
+	}
+}
+
 func TestProcessingStatusString(t *testing.T) {
 	want := map[ProcessingStatus]string{
 		Pending: "Pending", Queued: "Queued", Processing: "Processing",

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
@@ -101,6 +102,27 @@ func TestConcurrentMarkQueuedOnlyOneWins(t *testing.T) {
 	}
 	if got, _ := svc.Get(p.ID); got.Processing != domain.Queued {
 		t.Errorf("Processing = %v, want Queued", got.Processing)
+	}
+}
+
+func TestServiceDelete(t *testing.T) {
+	svc := NewPlayerService(repository.NewMemoryRepository())
+	p, err := svc.Register("Salah", "Egypt", domain.FWD, "Liverpool")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.Delete(p.ID); err != nil {
+		t.Fatalf("Delete: %v", err)
+	}
+	if _, err := svc.Get(p.ID); !errors.Is(err, domain.ErrPlayerNotFound) {
+		t.Errorf("Get after Delete: err = %v, want ErrPlayerNotFound", err)
+	}
+	if err := svc.Delete(p.ID); !errors.Is(err, domain.ErrPlayerNotFound) {
+		t.Errorf("second Delete: err = %v, want ErrPlayerNotFound", err)
+	}
+	// The same player can be registered again after being deleted.
+	if _, err := svc.Register("Salah", "Egypt", domain.FWD, "Liverpool"); err != nil {
+		t.Errorf("Register after Delete: %v", err)
 	}
 }
 

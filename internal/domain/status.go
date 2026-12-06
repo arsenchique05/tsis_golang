@@ -1,5 +1,10 @@
 package domain
 
+import (
+	"fmt"
+	"strings"
+)
+
 // ContractStatus describes where a player "belongs" contractually.
 // It is independent of Availability: a loaned player can also be injured.
 type ContractStatus int
@@ -114,4 +119,22 @@ func (p Position) String() string {
 // Valid reports whether p is one of the defined positions.
 func (p Position) Valid() bool {
 	return p >= GK && p <= FWD
+}
+
+// ParsePosition converts text such as "fwd" or " GK " into a Position
+// (case-insensitive). Unknown text returns an error wrapping ErrInvalidPlayer.
+// It is used by the HTTP layer, where positions arrive as strings.
+func ParsePosition(s string) (Position, error) {
+	switch strings.ToUpper(strings.TrimSpace(s)) {
+	case "GK":
+		return GK, nil
+	case "DEF":
+		return DEF, nil
+	case "MID":
+		return MID, nil
+	case "FWD":
+		return FWD, nil
+	default:
+		return 0, fmt.Errorf("%w: unknown position %q (use GK, DEF, MID or FWD)", ErrInvalidPlayer, s)
+	}
 }
